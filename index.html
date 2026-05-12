@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>28微米计划 · 极密任务 - 赤尾红科技</title>
+    <style>
+        :root {
+            --red: #e60012;
+            --red-dark: #b0000e;
+            --red-glow: rgba(230, 0, 18, 0.4);
+            --bg: #060608;
+            --bg2: #0d0d12;
+            --bg3: #13131a;
+            --border: rgba(230, 0, 18, 0.3);
+            --text: #ffffff;
+            --text-muted: #666680;
+            --text-dim: #9999aa;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', sans-serif; }
+
+        /* ===== SCREENS ===== */
+        .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+        .screen.active { display: flex; }
+
+        /* ===== SCANLINE OVERLAY ===== */
+        body::after { content: ''; position: fixed; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px); pointer-events: none; z-index: 9999; }
+
+        /* ===== COMMON COMPONENTS ===== */
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, var(--red), var(--red-dark)); border: none; color: #fff; padding: 15px 40px; font-size: 16px; border-radius: 4px; cursor: pointer; transition: all 0.25s; font-weight: 600; letter-spacing: 3px; position: relative; overflow: hidden; }
+        .btn::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent); opacity: 0; transition: opacity 0.25s; }
+        .btn:hover::before { opacity: 1; }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { background: #222; color: #444; cursor: not-allowed; }
+
+        .level-badge { position: absolute; top: 20px; left: 20px; font-size: 11px; letter-spacing: 4px; color: var(--red); border: 1px solid var(--border); padding: 6px 14px; border-radius: 2px; }
+        .progress-wrap { position: absolute; top: 20px; right: 20px; display: flex; align-items: center; gap: 10px; }
+        .progress-dots { display: flex; gap: 6px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #222; border: 1px solid #444; transition: all 0.3s; }
+        .dot.done { background: var(--red); border-color: var(--red); box-shadow: 0 0 8px var(--red-glow); }
+        .dot.active { background: transparent; border-color: var(--red); box-shadow: 0 0 8px var(--red-glow); animation: dotPulse 1s infinite; }
+        @keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+        .glitch-text { position: relative; }
+        .glitch-text::before, .glitch-text::after { content: attr(data-text); position: absolute; inset: 0; }
+        .glitch-text::before { color: #0ff; clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%); animation: glitch1 3s infinite; }
+        .glitch-text::after { color: #f0f; clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%); animation: glitch2 3s infinite; }
+        @keyframes glitch1 { 0%,94%,100%{transform:translateX(0)} 95%{transform:translateX(-3px)} 97%{transform:translateX(3px)} }
+        @keyframes glitch2 { 0%,94%,100%{transform:translateX(0)} 95%{transform:translateX(3px)} 97%{transform:translateX(-3px)} }
+
+        .card { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
+        .divider { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, var(--red), transparent); margin: 20px 0; }
+
+        /* ===== TOAST ===== */
+        #toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 10px 24px; border-radius: 4px; font-size: 13px; opacity: 0; transition: opacity 0.3s; z-index: 10000; white-space: nowrap; pointer-events: none; }
+        #toast.show { opacity: 1; }
+        #toast.success { border-color: #00c853; color: #00c853; }
+        #toast.error { border-color: var(--red); color: var(--red); }
+
+        /* ===== KNOWLEDGE POPUP ===== */
+        #knowledge-popup { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; z-index: 5000; }
+        #knowledge-popup.active { display: flex; }
+        .kp-icon { font-size: 48px; margin-bottom: 20px; }
+        .kp-title { font-size: 22px; font-weight: 700; margin-bottom: 16px; letter-spacing: 2px; color: var(--red); }
+        .kp-body { font-size: 15px; color: var(--text-dim); text-align: center; line-height: 1.9; max-width: 320px; }
+        .kp-body strong { color: var(--red); font-size: 24px; display: block; margin: 8px 0; }
+
+        /* ===== INTRO ===== */
+        #intro-screen { background: #000; }
+        .intro-logo { font-size: 13px; letter-spacing: 6px; color: var(--red); margin-bottom: 40px; opacity: 0; animation: fadeIn 1s 0.5s forwards; }
+        .intro-number { font-size: clamp(80px,20vw,140px); font-weight: 100; color: var(--red); line-height: 1; font-variant-numeric: tabular-nums; }
+        .intro-sub { font-size: 13px; color: var(--text-muted); margin-top: 12px; letter-spacing: 4px; }
+        .intro-desc { max-width: 300px; text-align: center; font-size: 15px; color: var(--text-dim); line-height: 1.8; margin-top: 40px; opacity: 0; }
+        .intro-desc em { color: var(--red); font-style: normal; font-weight: 700; }
+        #intro-btn { opacity: 0; margin-top: 48px; }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        /* ===== CIPHER (序章) ===== */
+        #cipher-screen { background: var(--bg); }
+        .cipher-box { width: 100%; max-width: 360px; }
+        .cipher-mascot-wrap { display: flex; align-items: flex-start; justify-content: center; gap: 12px; margin-bottom: 20px; }
+        .cipher-mascot { width: 70px; height: auto; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4)); animation: mascotBounce 2.5s ease-in-out infinite; }
+        .cipher-mascot-bubble { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 12px; color: var(--text-dim); line-height: 1.5; text-align: left; position: relative; max-width: 160px; }
+        .cipher-mascot-bubble::before { content: ''; position: absolute; left: -6px; top: 18px; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 6px solid var(--border); }
+        .cipher-title { font-size: 13px; letter-spacing: 4px; color: var(--red); margin-bottom: 8px; }
+        .cipher-msg { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 20px; font-size: 14px; color: var(--text-dim); line-height: 1.8; margin-bottom: 30px; font-family: 'Courier New', monospace; }
+        .cipher-msg .blink { animation: blink 1s step-end infinite; }
+        @keyframes blink { 50%{opacity:0} }
+        .cipher-label { font-size: 12px; color: var(--text-muted); letter-spacing: 3px; margin-bottom: 12px; }
+        .cipher-inputs { display: flex; gap: 12px; margin-bottom: 30px; }
+        .cipher-digit { width: 60px; height: 70px; background: var(--bg2); border: 1px solid #333; border-radius: 4px; text-align: center; font-size: 32px; color: var(--red); font-family: 'Courier New', monospace; outline: none; transition: border-color 0.3s; }
+        .cipher-digit:focus { border-color: var(--red); box-shadow: 0 0 12px var(--red-glow); }
+        .cipher-hint { font-size: 12px; color: var(--text-muted); line-height: 1.8; text-align: center; }
+        .cipher-hint span { color: var(--red); }
+        .cipher-wrong { animation: shake 0.4s ease; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+
+        /* ===== LEVEL 1: MICROSCOPE ===== */
+        #level1-screen { background: var(--bg); }
+        .micro-wrap { width: 100%; max-width: 360px; }
+        .micro-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .micro-timer { font-size: 28px; font-weight: 100; color: var(--red); font-family: 'Courier New', monospace; }
+        .micro-timer.danger { animation: timerDanger 0.5s infinite; }
+        @keyframes timerDanger { 0%,100%{color:var(--red)} 50%{color:#fff} }
+        .micro-count { font-size: 13px; color: var(--text-muted); }
+        .micro-count span { color: var(--red); font-weight: 700; }
+        .slider-stage { position: relative; width: 100%; height: 300px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); cursor: col-resize; user-select: none; }
+        .micro-img { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+        .micro-img-left { background: linear-gradient(135deg, #0a0a12 0%, #0d0015 100%); }
+        .micro-img-right { background: linear-gradient(135deg, #12000a 0%, #1a0005 100%); clip-path: inset(0 0 0 50%); }
+        .micro-divider { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; transform: translateX(-50%); pointer-events: none; transition: left 0.05s; }
+        .micro-divider::before, .micro-divider::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); width: 28px; height: 28px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .micro-divider::before { top: calc(50% - 14px); }
+        .micro-handle { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 36px; height: 36px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: left 0.05s; }
+        .micro-handle::after { content: '◀▶'; font-size: 10px; color: #000; }
+        .micro-label { position: absolute; bottom: 12px; font-size: 11px; letter-spacing: 2px; padding: 4px 10px; border-radius: 2px; }
+        .micro-label-left { left: 12px; background: rgba(0,0,0,0.6); color: var(--text-muted); }
+        .micro-label-right { right: 12px; background: rgba(230,0,18,0.2); color: var(--red); }
+        .diff-point { position: absolute; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; z-index: 10; }
+        .diff-point::before { content: '?'; width: 28px; height: 28px; border-radius: 50%; background: rgba(230,0,18,0.3); border: 2px solid var(--red); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--red); animation: pointPulse 2s infinite; }
+        @keyframes pointPulse { 0%,100%{box-shadow:0 0 0 0 var(--red-glow)} 50%{box-shadow:0 0 0 8px transparent} }
+        @keyframes pointPopIn { from{opacity:0;transform:scale(0)} to{opacity:1;transform:scale(1)} }
+        .diff-point.found::before { content: '✓'; background: var(--red); color: #fff; border-color: var(--red); animation: none; }
+        .diff-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; min-height: 100px; }
+        .diff-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; padding: 12px 16px; display: none; animation: slideIn 0.3s ease; }
+        .diff-card.visible { display: block; }
+        @keyframes slideIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+        .diff-card-title { font-size: 13px; color: var(--red); font-weight: 600; margin-bottom: 4px; }
+        .diff-card-body { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+
+        /* ===== LEVEL 2: PRODUCTION LINE ===== */
+        #level2-screen { background: var(--bg); overflow-y: auto; }
+        .prod-wrap { width: 100%; max-width: 360px; padding-top: 70px; padding-bottom: 30px; }
+        .prod-step { background: var(--bg2); border: 1px solid #333; border-radius: 8px; padding: 20px; margin-bottom: 16px; transition: border-color 0.3s; }
+        .prod-step.active { border-color: var(--red); box-shadow: 0 0 20px rgba(230,0,18,0.1); }
+        .prod-step.done { border-color: #00c853; opacity: 0.7; }
+        .prod-step-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .prod-step-title { font-size: 13px; color: var(--text-dim); letter-spacing: 2px; }
+        .prod-step-status { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #444; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+        .prod-step-status.done { background: #00c853; border-color: #00c853; }
+        /* Step 1: puzzle */
+        .puzzle-target { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+        .puzzle-row { display: flex; align-items: center; gap: 8px; }
+        .puzzle-slot { width: 44px; height: 44px; background: var(--bg3); border: 2px dashed #444; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--red); transition: all 0.2s; }
+        .puzzle-slot.filled { border-color: var(--red); background: rgba(230,0,18,0.1); }
+        .puzzle-slot.correct { border-color: #00c853; background: rgba(0,200,83,0.1); color: #00c853; }
+        .puzzle-label { font-size: 11px; color: var(--text-muted); margin-left: 8px; }
+        .puzzle-pool { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 16px; background: var(--bg3); border-radius: 8px; margin-bottom: 16px; min-height: 60px; }
+        .puzzle-piece { width: 44px; height: 44px; background: linear-gradient(135deg, var(--red), var(--red-dark)); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #fff; cursor: grab; user-select: none; box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: transform 0.15s; }
+        .puzzle-piece:active { cursor: grabbing; transform: scale(1.05); }
+        .puzzle-piece.dragging { opacity: 0.5; }
+        .puzzle-piece.placed { display: none; }
+        .ratio-confirm { margin-top: 8px; width: 100%; }
+        /* Step 2: flash */
+        .flash-screen-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+        .flash-display { width: 120px; height: 70px; background: #000; border: 1px solid var(--border); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 36px; color: var(--red); font-family: 'Courier New', monospace; position: relative; overflow: hidden; }
+        .flash-display.correct { border-color: #00c853; box-shadow: 0 0 20px rgba(0,200,83,0.3); }
+        .flash-btn { background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 12px 30px; border-radius: 4px; font-size: 14px; cursor: pointer; letter-spacing: 2px; transition: all 0.2s; }
+        .flash-btn:active { background: var(--red); }
+        .flash-hint { font-size: 12px; color: var(--text-muted); text-align: center; }
+        /* Step 3: patent cards */
+        .patent-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .patent-card { aspect-ratio: 1; background: var(--bg3); border: 1px solid #333; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; transition: all 0.3s; position: relative; }
+        .patent-card:active { transform: scale(0.94); }
+        .patent-card.flipped { border-color: var(--red); background: rgba(230,0,18,0.1); }
+        .patent-card.badge { border-color: var(--red); box-shadow: 0 0 12px var(--red-glow); }
+        .patent-card-label { font-size: 10px; color: var(--text-muted); margin-top: 4px; text-align: center; }
+        .patent-card.badge .patent-card-label { color: var(--red); }
+
+        /* ===== LEVEL 3: BULLET HELL ===== */
+        #level3-screen { background: var(--bg); overflow: hidden; }
+        .bullet-wrap { width: 100%; max-width: 400px; height: 100vh; position: relative; display: flex; flex-direction: column; }
+        .bullet-hud { padding: 70px 0 12px; display: flex; justify-content: space-between; align-items: flex-end; }
+        .bullet-stat { text-align: center; }
+        .bullet-stat-val { font-size: 28px; font-weight: 700; font-family: 'Courier New', monospace; }
+        .bullet-stat-val.green { color: #00c853; }
+        .bullet-stat-val.red { color: var(--red); }
+        .bullet-stat-label { font-size: 11px; color: var(--text-muted); letter-spacing: 2px; margin-top: 2px; }
+        .bullet-field { flex: 1; position: relative; overflow: hidden; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+        .bullet-msg { position: absolute; padding: 10px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; white-space: nowrap; transition: opacity 0.3s; border: 1px solid transparent; }
+        .bullet-msg.positive { background: rgba(0,200,83,0.15); border-color: rgba(0,200,83,0.4); color: #00c853; }
+        .bullet-msg.negative { background: rgba(230,0,18,0.15); border-color: var(--border); color: #ff6060; }
+        .bullet-msg.clicked { opacity: 0; pointer-events: none; }
+        .bullet-msg.missed { opacity: 0; }
+        .bullet-bar { padding: 16px 0; }
+        .bullet-progress-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; color: var(--text-muted); }
+        .bullet-progress-row span { color: var(--text-dim); }
+        .bullet-progress-track { width: 100%; height: 6px; background: #222; border-radius: 3px; overflow: hidden; display: flex; gap: 2px; }
+        .bullet-progress-fill-pos { height: 100%; background: #00c853; border-radius: 3px; transition: width 0.3s; }
+        .bullet-progress-fill-neg { height: 100%; background: var(--red); border-radius: 3px; transition: width 0.3s; }
+        .rebuttal-popup { position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; z-index: 4000; }
+        .rebuttal-popup.active { display: flex; }
+        .rebuttal-title { font-size: 14px; color: var(--red); letter-spacing: 3px; margin-bottom: 16px; }
+        .rebuttal-claim { font-size: 16px; color: #ff6060; margin-bottom: 20px; text-align: center; line-height: 1.6; }
+        .rebuttal-fact { background: var(--bg3); border: 1px solid rgba(0,200,83,0.4); border-radius: 8px; padding: 20px; font-size: 14px; color: #ccc; line-height: 1.8; text-align: center; margin-bottom: 24px; max-width: 320px; }
+        .rebuttal-fact strong { color: #00c853; display: block; font-size: 20px; margin: 6px 0; }
+
+        /* ===== FINAL ===== */
+        #final-screen { background: radial-gradient(ellipse at center, #1a0005 0%, #000 70%); overflow-y: auto; }
+        .final-wrap { width: 100%; max-width: 360px; padding: 60px 0 40px; }
+
+        /* Story timeline */
+        .story-board { margin-bottom: 32px; }
+        .story-row { display: flex; align-items: flex-start; gap: 0; margin-bottom: 0; }
+        .story-year { font-size: 11px; color: var(--red); font-family: 'Courier New', monospace; width: 42px; text-align: right; padding-top: 4px; flex-shrink: 0; }
+        .story-dot { width: 28px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
+        .story-dot::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px var(--red-glow); flex-shrink: 0; margin-top: 3px; }
+        .story-dot::after { content: ''; width: 1px; flex: 1; min-height: 32px; background: linear-gradient(to bottom, var(--red), rgba(230,0,18,0.1)); margin-top: 4px; }
+        .story-row:last-child .story-dot::after { display: none; }
+        .story-content { flex: 1; padding-bottom: 24px; }
+        .story-title { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+        .story-body { font-size: 12px; color: var(--text-muted); line-height: 1.7; }
+        .story-body strong { color: var(--red); font-size: 14px; }
+
+        .cert-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 24px; text-align: center; margin-bottom: 24px; position: relative; }
+        .cert-mascot-wrap { display: flex; align-items: flex-start; justify-content: center; gap: 12px; margin-bottom: 16px; }
+        .cert-mascot { width: 80px; height: auto; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4)); animation: mascotBounce 2s ease-in-out infinite; }
+        @keyframes mascotBounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+        .cert-mascot-bubble { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 12px; color: var(--text-dim); line-height: 1.5; text-align: left; position: relative; max-width: 140px; }
+        .cert-mascot-bubble::before { content: ''; position: absolute; left: -6px; top: 20px; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 6px solid var(--border); }
+        .cert-grade { font-size: 64px; font-weight: 900; color: var(--red); line-height: 1; text-shadow: 0 0 30px var(--red-glow); margin-bottom: 8px; }
+        .cert-grade-label { font-size: 12px; color: var(--text-muted); letter-spacing: 3px; margin-bottom: 24px; }
+        .cert-divider { height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent); margin: 20px 0; }
+        .cert-stats { display: flex; justify-content: space-around; }
+        .cert-stat { text-align: center; }
+        .cert-stat-val { font-size: 22px; color: var(--red); font-family: 'Courier New', monospace; }
+        .cert-stat-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+        .cert-number { font-size: 11px; color: #333; font-family: 'Courier New', monospace; margin-top: 20px; }
+        .cert-grade-table { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; }
+        .grade-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .grade-row:last-child { border-bottom: none; }
+        .grade-label { color: var(--red); font-weight: 700; width: 36px; }
+        .grade-time { color: var(--text-dim); flex: 1; text-align: center; }
+        .grade-acc { color: var(--text-muted); width: 90px; text-align: right; }
+        .cert-quote { font-size: 18px; color: var(--text-dim); line-height: 1.6; text-align: center; margin-bottom: 24px; }
+        .cert-quote strong { color: var(--red); display: block; font-size: 24px; margin-bottom: 4px; }
+        .share-btn { width: 100%; }
+
+        /* ===== ANIMATIONS ===== */
+        .fade-up { animation: fadeUp 0.5s ease both; }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+        .scale-in { animation: scaleIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
+        @keyframes scaleIn { from{opacity:0;transform:scale(0.7)} to{opacity:1;transform:scale(1)} }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--red-dark); border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- KNOWLEDGE POPUP -->
+<div id="knowledge-popup">
+    <div class="kp-icon" id="kp-icon"></div>
+    <div class="kp-title" id="kp-title"></div>
+    <div class="kp-body" id="kp-body"></div>
+    <button class="btn" id="kp-btn" style="margin-top:32px;">继续任务</button>
+</div>
+
+<!-- REBUTTAL POPUP -->
+<div class="rebuttal-popup" id="rebuttal-popup">
+    <div class="rebuttal-title">⚡ 真相反击</div>
+    <div class="rebuttal-claim" id="rebuttal-claim"></div>
+    <div class="rebuttal-fact" id="rebuttal-fact"></div>
+    <button class="btn" id="rebuttal-btn">已确认，继续战斗</button>
+</div>
+
+<!-- INTRO -->
+<div class="screen active" id="intro-screen">
+    <div class="intro-logo">CHIWEI RED TECH</div>
+    <div class="intro-number" id="intro-num">45</div>
+    <div class="intro-sub">YEARS OF MONOPOLY</div>
+    <div class="intro-desc" id="intro-desc">
+        日本垄断超薄技术 <em>45年</em><br>
+        2016年，中国赤尾打破了它<br>
+        这是属于中国人自己的<em>28微米</em>
+    </div>
+    <button class="btn" id="intro-btn">▶ 接受任务</button>
+</div>
+
+<!-- CIPHER 序章 -->
+<div class="screen" id="cipher-screen">
+    <div class="level-badge">PROLOGUE · 侦听室</div>
+    <div class="progress-wrap"><div class="progress-dots" id="progress-dots"></div></div>
+    <div class="cipher-box fade-up">
+        <div class="cipher-mascot-wrap">
+            <img src="mascot.png" class="cipher-mascot" alt="赤尾">
+            <div class="cipher-mascot-bubble">特工，欢迎接受任务！<br>输入解密码开始行动 🔐</div>
+        </div>
+        <div class="cipher-title">[ 加密信息 ]</div>
+        <div class="cipher-msg" id="cipher-msg">_</div>
+        <div class="cipher-label">[ 输入解密码 ]</div>
+        <div class="cipher-inputs">
+            <input class="cipher-digit" id="d0" type="tel" maxlength="1" inputmode="numeric">
+            <input class="cipher-digit" id="d1" type="tel" maxlength="1" inputmode="numeric">
+            <input class="cipher-digit" id="d2" type="tel" maxlength="1" inputmode="numeric">
+            <input class="cipher-digit" id="d3" type="tel" maxlength="1" inputmode="numeric">
+        </div>
+        <div class="cipher-hint">提示：赤尾铂金至薄厚度 <span>__</span> 微米 · 国家发明专利 <span>__</span> 项</div>
+    </div>
+</div>
+
+<!-- LEVEL 1: MICROSCOPE -->
+<div class="screen" id="level1-screen">
+    <div class="level-badge">LEVEL 01 · 显微镜室</div>
+    <div class="progress-wrap"><div class="progress-dots" id="progress-dots1"></div></div>
+    <div class="micro-wrap">
+        <div class="micro-header">
+            <div>
+                <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">找出技术差异点</div>
+                <div class="micro-count">已找到 <span id="found-count">0</span>/5</div>
+            </div>
+            <div class="micro-timer" id="micro-timer">60</div>
+        </div>
+        <div class="slider-stage" id="slider-stage">
+            <div class="micro-img micro-img-left" id="micro-left"></div>
+            <div class="micro-img micro-img-right" id="micro-right"></div>
+            <div class="micro-divider" id="micro-divider"></div>
+            <div class="micro-handle" id="micro-handle"></div>
+            <div class="micro-label micro-label-left">日本 某品牌</div>
+            <div class="micro-label micro-label-right">赤尾 铂金至薄</div>
+        </div>
+        <div class="diff-cards" id="diff-cards"></div>
+    </div>
+</div>
+
+<!-- LEVEL 2: PRODUCTION -->
+<div class="screen" id="level2-screen">
+    <div class="level-badge">LEVEL 02 · 精密生产线</div>
+    <div class="progress-wrap"><div class="progress-dots" id="progress-dots2"></div></div>
+    <div class="prod-wrap" id="prod-wrap">
+        <!-- Step 1 -->
+        <div class="prod-step active" id="step1">
+            <div class="prod-step-header">
+                <div class="prod-step-title">01 · 原料配比</div>
+                <div class="prod-step-status" id="step1-status"></div>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;text-align:center;">将碎片拖入正确位置，还原配方</div>
+            <div class="puzzle-target">
+                <div class="puzzle-row" data-row="0">
+                    <div class="puzzle-slot" data-col="0"></div>
+                    <div class="puzzle-slot" data-col="1"></div>
+                    <div class="puzzle-slot" data-col="2"></div>
+                    <span class="puzzle-label">天然乳胶</span>
+                </div>
+                <div class="puzzle-row" data-row="1">
+                    <div class="puzzle-slot" data-col="0"></div>
+                    <div class="puzzle-slot" data-col="1"></div>
+                    <div class="puzzle-slot" data-col="2"></div>
+                    <span class="puzzle-label">硫化剂</span>
+                </div>
+                <div class="puzzle-row" data-row="2">
+                    <div class="puzzle-slot" data-col="0"></div>
+                    <div class="puzzle-slot" data-col="1"></div>
+                    <div class="puzzle-slot" data-col="2"></div>
+                    <span class="puzzle-label">润滑剂</span>
+                </div>
+            </div>
+            <div class="puzzle-pool" id="puzzle-pool"></div>
+            <button class="btn ratio-confirm" id="puzzle-confirm">确认配方</button>
+        </div>
+        <!-- Step 2 -->
+        <div class="prod-step" id="step2">
+            <div class="prod-step-header">
+                <div class="prod-step-title">02 · 厚度检测</div>
+                <div class="prod-step-status" id="step2-status"></div>
+            </div>
+            <div class="flash-screen-inner">
+                <div style="font-size:13px;color:var(--text-muted);text-align:center;">数字高速闪过，捕捉 <strong style="color:var(--red);">28</strong> 时按下按钮</div>
+                <div class="flash-display" id="flash-display">--</div>
+                <button class="flash-btn" id="flash-btn">⚡ 捕捉</button>
+                <div class="flash-hint" id="flash-hint">等待检测启动...</div>
+            </div>
+        </div>
+        <!-- Step 3 -->
+        <div class="prod-step" id="step3">
+            <div class="prod-step-header">
+                <div class="prod-step-title">03 · 专利验收</div>
+                <div class="prod-step-status" id="step3-status"></div>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;text-align:center;" id="patent-hint">翻开卡片，找出15项专利徽章（共5枚）</div>
+            <div class="patent-grid" id="patent-grid"></div>
+        </div>
+        <button class="btn" id="prod-complete" style="display:none;width:100%;margin-top:8px;">生产完成，下一步</button>
+    </div>
+</div>
+
+<!-- LEVEL 3: BULLET -->
+<div class="screen" id="level3-screen">
+    <div class="level-badge">LEVEL 03 · 舆论战场</div>
+    <div class="progress-wrap"><div class="progress-dots" id="progress-dots3"></div></div>
+    <div class="bullet-wrap">
+        <div class="bullet-hud">
+            <div class="bullet-stat">
+                <div class="bullet-stat-val green" id="pos-count">0</div>
+                <div class="bullet-stat-label">收集好评</div>
+            </div>
+            <div class="bullet-stat" style="text-align:center;">
+                <div style="font-size:11px;color:var(--text-muted);">目标</div>
+                <div style="font-size:13px;color:var(--text-dim);">好评×10 · 反驳×5</div>
+            </div>
+            <div class="bullet-stat">
+                <div class="bullet-stat-val red" id="neg-count">0</div>
+                <div class="bullet-stat-label">已反驳</div>
+            </div>
+        </div>
+        <div class="bullet-field" id="bullet-field"></div>
+        <div class="bullet-bar">
+            <div class="bullet-progress-row">
+                <span>好评 <span id="pos-bar-num">0</span>/10</span>
+                <span>反驳 <span id="neg-bar-num">0</span>/5</span>
+            </div>
+            <div class="bullet-progress-track">
+                <div class="bullet-progress-fill-pos" id="pos-bar" style="width:0%"></div>
+                <div class="bullet-progress-fill-neg" id="neg-bar" style="width:0%"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- FINAL -->
+<div class="screen" id="final-screen">
+    <div class="final-wrap fade-up">
+        <div class="story-board" id="story-board"></div>
+        <div class="cert-card scale-in" id="cert-card">
+            <div class="cert-mascot-wrap">
+                <img src="mascot.png" class="cert-mascot" alt="赤尾">
+                <div class="cert-mascot-bubble">特工任务完成！<br>颁发认证证书 ✓</div>
+            </div>
+            <div style="font-size:11px;letter-spacing:4px;color:var(--text-muted);margin-bottom:12px;">28微米计划 · 特工认证</div>
+            <div class="cert-grade" id="cert-grade">S</div>
+            <div class="cert-grade-label" id="cert-grade-label">极密任务 · 完美完成</div>
+            <div class="cert-divider"></div>
+            <div class="cert-stats">
+                <div class="cert-stat"><div class="cert-stat-val" id="cert-time">--</div><div class="cert-stat-label">用时</div></div>
+                <div class="cert-stat"><div class="cert-stat-val" id="cert-accuracy">--%</div><div class="cert-stat-label">精准度</div></div>
+            </div>
+            <div class="cert-number" id="cert-number">AGENT NO.0000</div>
+        </div>
+        <div class="cert-grade-table">
+            <div class="grade-row"><span class="grade-label">SSS</span><span class="grade-time">≤ 60秒</span><span class="grade-acc">精准度≥95%</span></div>
+            <div class="grade-row"><span class="grade-label">SS</span><span class="grade-time">≤ 90秒</span><span class="grade-acc">精准度≥85%</span></div>
+            <div class="grade-row"><span class="grade-label">S</span><span class="grade-time">≤ 120秒</span><span class="grade-acc">精准度≥75%</span></div>
+            <div class="grade-row"><span class="grade-label">A</span><span class="grade-time">≤ 180秒</span><span class="grade-acc">精准度≥60%</span></div>
+            <div class="grade-row"><span class="grade-label">B/C</span><span class="grade-time">> 180秒</span><span class="grade-acc">精准度<60%</span></div>
+        </div>
+        <div class="cert-quote">
+            <strong>28微米</strong>
+            中国人自己的超薄标准<br>
+            <span style="font-size:13px;color:var(--text-muted);">赤尾红科技 · 让爱在探索中增进</span>
+        </div>
+        <button class="btn share-btn" id="share-btn">分享任务档案</button>
+    </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
